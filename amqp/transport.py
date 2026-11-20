@@ -407,6 +407,8 @@ class SSLTransport(_AbstractTransport):
         # Explicitly set a timeout here to stop any hangs on handshake.
         self.sock.settimeout(self.connect_timeout)
         self.sock.do_handshake()
+        # The connect timeout only covers the handshake.
+        self.sock.settimeout(None)
         self._quick_recv = self.sock.read
 
     def _wrap_socket(self, sock, context=None, **sslopts):
