@@ -526,8 +526,12 @@ class Connection(AbstractChannel):
 
     def drain_events(self, timeout=None):
         # read until message is ready
+        deadline = None if timeout is None else monotonic() + timeout
         while not self.blocking_read(timeout):
-            pass
+            # A heartbeat or a partial message does not restart the timeout.
+            # Once it has run out, keep reading only what is already there.
+            if deadline is not None:
+                timeout = max(deadline - monotonic(), 0)
 
     def blocking_read(self, timeout=None):
         with self.transport.having_timeout(timeout):
