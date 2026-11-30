@@ -386,6 +386,29 @@ class test_Connection:
         self.conn.drain_events(30)
         self.conn.blocking_read.assert_called_with(30)
 
+    def test_drain_events__heartbeats_do_not_restart_timeout(self):
+        # Frames that do not complete a message, such as heartbeats,
+        # must not restart the timeout.
+        self.conn.blocking_read = Mock(name='blocking_read')
+        self.conn.blocking_read.side_effect = [
+            False, False, False, socket.timeout(),
+        ]
+        with patch('amqp.connection.monotonic') as monotonic:
+            monotonic.side_effect = [100, 112, 127, 135]
+            with pytest.raises(socket.timeout):
+                self.conn.drain_events(30)
+        self.conn.blocking_read.assert_has_calls(
+            [call(30), call(18), call(3), call(0)],
+        )
+
+    def test_drain_events__no_timeout(self):
+        self.conn.blocking_read = Mock(name='blocking_read')
+        self.conn.blocking_read.side_effect = [False, False, True]
+        self.conn.drain_events()
+        self.conn.blocking_read.assert_has_calls(
+            [call(None), call(None), call(None)],
+        )
+
     def test_blocking_read__no_timeout(self):
         self.conn.on_inbound_frame = Mock(name='on_inbound_frame')
         self.conn.transport.having_timeout = ContextMock()
