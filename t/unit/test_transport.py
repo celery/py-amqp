@@ -615,6 +615,14 @@ class test_SSLTransport:
         self.t.sock.do_handshake.assert_called_with()
         assert self.t._quick_recv is self.t.sock.read
 
+    def test_setup_transport_restores_blocking_after_handshake(self):
+        self.t._wrap_socket = Mock()
+        self.t._setup_transport()
+        sock = self.t._wrap_socket.return_value
+        sock.settimeout.assert_has_calls([call(3), call(None)])
+        assert sock.method_calls.index(call.settimeout(None)) > \
+            sock.method_calls.index(call.do_handshake())
+
     def test_wrap_socket(self):
         sock = Mock()
         self.t._wrap_context = Mock()
