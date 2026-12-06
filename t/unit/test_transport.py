@@ -984,3 +984,66 @@ class test_TCPTransport:
         assert frame_type == 1
         assert channel == 1
         assert payload == b'thequickbrownfox'
+
+
+def _eagain():
+    exc = OSError()
+    exc.errno = errno.EAGAIN
+    return exc
+
+
+class test_partial_frame_eagain:
+    """timeout=0 must not spin once part of a frame has arrived.
+
+    See https://github.com/celery/py-amqp/issues/492.
+    """
+
+    @pytest.mark.parametrize('transport_cls', [
+        transport.TCPTransport,
+        transport.SSLTransport,
+    ])
+    def test_zero_timeout_raises_instead_of_spinning(self, transport_cls):
+        header = pack('>BHI', 1, 1, 4)
+        calls = {'n': 0}
+
+        def recv(n):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                return header
+            if calls['n'] == 2:
+                return b'ab'
+            if calls['n'] == 3:
+                raise _eagain()
+            raise AssertionError('recv spun after EAGAIN')
+
+        transp = transport_cls('127.0.0.1:5672')
+        transp.sock = Mock()
+        transp.sock.gettimeout.return_value = 0
+        transp._quick_recv = recv
+
+        with pytest.raises(socket.timeout):
+            transp.read_frame()
+
+        assert calls['n'] == 3
+        assert transp._read_buffer == header + b'ab'
+
+    @pytest.mark.parametrize('transport_cls', [
+        transport.TCPTransport,
+        transport.SSLTransport,
+    ])
+    def test_positive_timeout_waits_for_the_rest(self, transport_cls):
+        header = pack('>BHI', 1, 1, 4)
+        recv = Mock(side_effect=[
+            header, b'ab', _eagain(), b'cd', b'\xce',
+        ])
+        transp = transport_cls('127.0.0.1:5672')
+        transp.sock = Mock()
+        transp.sock.gettimeout.return_value = 1
+        transp._quick_recv = recv
+
+        frame_type, channel, payload = transp.read_frame()
+
+        assert frame_type == 1
+        assert channel == 1
+        assert payload == b'abcd'
+        assert transp._read_buffer == b''

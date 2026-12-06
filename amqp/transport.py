@@ -597,6 +597,11 @@ class SSLTransport(_AbstractTransport):
                     if exc.errno in _errnos:
                         if initial and self.raise_on_initial_eintr:
                             raise socket.timeout()
+                        # timeout=0 is non-blocking. A later EAGAIN must
+                        # raise, or a partial frame is polled until it
+                        # completes (celery/py-amqp#492).
+                        if not initial and self.sock.gettimeout() == 0:
+                            raise socket.timeout()
                         continue
                     raise
                 if not s:
@@ -649,6 +654,11 @@ class TCPTransport(_AbstractTransport):
                 except OSError as exc:
                     if exc.errno in _errnos:
                         if initial and self.raise_on_initial_eintr:
+                            raise socket.timeout()
+                        # timeout=0 is non-blocking. A later EAGAIN must
+                        # raise, or a partial frame is polled until it
+                        # completes (celery/py-amqp#492).
+                        if not initial and self.sock.gettimeout() == 0:
                             raise socket.timeout()
                         continue
                     raise
