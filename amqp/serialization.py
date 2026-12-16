@@ -544,6 +544,10 @@ class GenericContent:
         the raw bytes making up a set of property flags and a
         property list, suitable for putting into a content frame header.
         """
+        if not self.properties:
+            # The content header still needs one empty flag word.
+            return b'\x00\x00'
+
         shift = 15
         flag_bits = 0
         flags = []
