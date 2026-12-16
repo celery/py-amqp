@@ -219,6 +219,12 @@ class test_GenericContent:
     def test_pickle(self):
         pickle.loads(pickle.dumps(self.g))
 
+    def test_empty_properties_flag_word(self):
+        m = Message(body=b'payload')
+        assert m._serialize_properties() == b'\x00\x00'
+        m.properties['priority'] = 0
+        assert m._serialize_properties() == pack('>HB', 1 << 11, 0)
+
     def test_load_properties(self):
         m = Message()
         m.properties = {
