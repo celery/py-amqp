@@ -312,6 +312,10 @@ def dumps(format, values):
             bitcount = _flushbits(bits, write)
             if isinstance(val, str):
                 val = val.encode('utf-8', 'surrogatepass')
+            if len(val) > 255:
+                raise FrameSyntaxError(
+                    'Short string too long: {0} bytes (maximum 255)'.format(
+                        len(val)))
             write(pack('B', len(val)))
             write(val)
         elif p == 'S' or p == 'x':
@@ -341,6 +345,9 @@ def _write_table(d, write, bits):
     for k, v in d.items():
         if isinstance(k, str):
             k = k.encode('utf-8', 'surrogatepass')
+        if len(k) > 255:
+            raise FrameSyntaxError(
+                'Table key too long: {0} bytes (maximum 255)'.format(len(k)))
         twrite(pack('B', len(k)))
         twrite(k)
         try:
