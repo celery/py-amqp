@@ -404,9 +404,15 @@ class SSLTransport(_AbstractTransport):
     def _setup_transport(self):
         """Wrap the socket in an SSL object."""
         self.sock = self._wrap_socket(self.sock, **self.sslopts)
-        # Explicitly set a timeout here to stop any hangs on handshake.
+        # Explicitly set a timeout here to stop any hangs on handshake,
+        # then put the socket back into blocking mode, which is how
+        # _init_socket left it: the connect deadline must not become the
+        # read deadline for the rest of the connection.
         self.sock.settimeout(self.connect_timeout)
-        self.sock.do_handshake()
+        try:
+            self.sock.do_handshake()
+        finally:
+            self.sock.settimeout(None)
         self._quick_recv = self.sock.read
 
     def _wrap_socket(self, sock, context=None, **sslopts):
