@@ -615,6 +615,15 @@ class test_SSLTransport:
         self.t.sock.do_handshake.assert_called_with()
         assert self.t._quick_recv is self.t.sock.read
 
+    def test_setup_transport_restores_the_socket_timeout(self):
+        self.t.sock = Mock()
+        self.t._wrap_socket = Mock()
+        self.t._setup_transport()
+        assert self.t.sock.settimeout.call_args_list == [
+            call(self.t.connect_timeout),
+            call(None),
+        ]
+
     def test_wrap_socket(self):
         sock = Mock()
         self.t._wrap_context = Mock()
