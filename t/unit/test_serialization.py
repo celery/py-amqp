@@ -78,6 +78,22 @@ class test_serialization:
         with pytest.raises(FrameSyntaxError):
             loads('y', 'asdsad', 0)
 
+    def test_dumps_shortstr_too_long(self):
+        # Short strings are length-prefixed with one octet; report the
+        # limit instead of leaking a struct.error.
+        with pytest.raises(FrameSyntaxError):
+            dumps(b's', ['x' * 256])
+        # The limit is on encoded bytes, not characters.
+        with pytest.raises(FrameSyntaxError):
+            dumps(b's', ['\u00e9' * 128])
+        assert loads(b's', dumps(b's', ['x' * 255]), 0)[0] == ['x' * 255]
+
+    def test_dumps_table_key_too_long(self):
+        with pytest.raises(FrameSyntaxError):
+            dumps(b'F', [{'k' * 256: 1}])
+        with pytest.raises(FrameSyntaxError):
+            dumps(b'F', [{'outer': {'k' * 256: 1}}])
+
     def test_float(self):
         data = int(loads(b'fb', dumps(b'fb', [32.31, False]), 0)[0][0] * 100)
         assert(data == 3231)
